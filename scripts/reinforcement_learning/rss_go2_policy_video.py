@@ -40,6 +40,8 @@ def main():
     recorded = json.loads((training / "request.json").read_text())
     request = argparse.Namespace(**recorded)
     label = "MJWarp" if request.solver == "mjwarp" else f"SCC {request.solver} ({request.outer})"
+    if request.solver == "padmm":
+        label = f"Kamino P-ADMM ({request.outer})"
     request.mode, request.seed, request.num_envs = "evaluate", 2027, 1
     request.command = (0.5, 0.0, 0.0)
     configure_seed(request.seed)
@@ -64,7 +66,9 @@ def main():
         obs = env.get_observations()
         robot = raw.scene["robot"]
         backend = raw.sim.backend_manager.backend
-        if request.solver != "mjwarp":
+        if request.solver == "padmm":
+            assert backend.solver._config.dynamics_solver == "padmm"
+        elif request.solver != "mjwarp":
             assert backend.solver._solver_kamino.solver_fd._use_schur_complement == (request.solver == "schur")
         viewer = ViewerGL(headless=True, width=960, height=720)
         viewer.show_ui = False

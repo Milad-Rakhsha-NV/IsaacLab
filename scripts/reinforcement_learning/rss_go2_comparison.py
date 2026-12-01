@@ -19,12 +19,15 @@ from pathlib import Path
 import numpy as np
 import torch
 import warp as wp
+from rss_kamino_padmm import padmm_solver
 
 wp.config.enable_backward = False
 
 from isaaclab_newton.physics import (
     KaminoConstraintsCfg,
     KaminoMaterialsCfg,
+    KaminoPADMMCfg,
+    KaminoPADMMSolverCfg,
     KaminoSCCCfg,
     KaminoSCCSolverCfg,
     MJWarpSolverCfg,
@@ -121,6 +124,8 @@ def configurations(args: argparse.Namespace):
             constraints=KaminoConstraintsCfg(alpha=0.1, beta=0.01, gamma=0.01, delta=0.001),
             materials=KaminoMaterialsCfg(friction_mix_mode="average", restitution_mix_mode="min"),
         )
+        if args.solver == "padmm":
+            solver = padmm_solver(solver, KaminoPADMMCfg(max_iterations=args.outer))
     cfg.sim.physics = NewtonCfg(
         solver_cfg=solver,
         collision_cfg=collision,
@@ -242,6 +247,12 @@ def audit(env: ManagerBasedRLEnv, output: Path) -> dict:
         data["native_schur_selection"] = native_cfg.scc.use_schur_complement
         data["native_schur_active"] = backend.solver._solver_kamino.solver_fd._use_schur_complement
         assert data["native_schur_active"] == data["native_schur_selection"]
+    if isinstance(env.cfg.sim.physics.solver_cfg, KaminoPADMMSolverCfg):
+        native_cfg = backend.solver._config
+        assert native_cfg.dynamics_solver == "padmm"
+        assert native_cfg.padmm.max_iterations == env.cfg.sim.physics.solver_cfg.dynamics_solver_cfg.max_iterations
+        data["native_padmm_config"] = str(native_cfg.padmm)
+        data["native_linear_solver"] = str(native_cfg.dynamics)
     write_json(output / "audit.json", data)
     return data
 
@@ -337,7 +348,8 @@ def rollout(env: ManagerBasedRLEnv, args: argparse.Namespace, policy=None) -> di
         "steps": args.steps,
         "seconds": args.steps * env.step_dt,
         "falls": int(falls.sum().item()),
-        "completion_fraction": float(alive.float().mean().item()),
+        # A time-limit truncation completes the first episode successfully.
+        "completion_fraction": float((~falls).float().mean().item()),
         "xy_tracking_rmse_mps": float(np.sqrt(values[1] / count)) if values[0] else None,
         "yaw_rate_rmse_radps": float(np.sqrt(values[2] / count)) if values[0] else None,
         "mean_forward_speed_mps": float(values[3] / count),
@@ -437,7 +449,7 @@ def benchmark(env: ManagerBasedRLEnv, args: argparse.Namespace) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("audit", "rollout", "benchmark", "train", "evaluate", "endpoint"))
-    parser.add_argument("--solver", choices=("alternating", "schur", "mjwarp"), required=True)
+    parser.add_argument("--solver", choices=("alternating", "schur", "mjwarp", "padmm"), required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--num-envs", type=int, default=64)
     parser.add_argument("--seed", type=int, default=91)

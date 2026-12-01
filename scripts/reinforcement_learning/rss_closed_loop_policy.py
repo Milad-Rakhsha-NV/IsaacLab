@@ -38,19 +38,17 @@ def configuration(args):
     cfg.scene.num_envs = 1
     cfg.seed = 2027
     cfg.sim.physics.load_visual_shapes = True
-    if args.solver == "mjwarp":
-        if lanky:
+    if lanky:
+        if args.solver in ("mjwarp", "padmm"):
             raise ValueError("The archived Lanky Dog policy uses Schur SCC.")
-        from isaaclab_tasks.contrib.dr_legs.scc_mjwarp import ClosedLoopJointVelocities, DrLegsMJWarpSolverCfg
-
-        cfg.observations.critic.joint_vel_rel.func = ClosedLoopJointVelocities
-        cfg.scene.robot.actuators["driven_joints"].armature = 0.01
-        cfg.sim.physics.solver_cfg = DrLegsMJWarpSolverCfg()
-    else:
         scc = cfg.sim.physics.solver_cfg.dynamics_solver_cfg
         scc.use_schur_complement = args.solver == "schur"
         scc.max_alternating_iterations = args.iterations
         scc.inequality_sweeps_per_iteration = 10
+    else:
+        from rss_dr_legs_training import configure_dr_solver
+
+        configure_dr_solver(cfg, args.solver, args.iterations)
     speed = 0.5 if lanky else 0.2
     if lanky:
         cfg.terminations.bad_ori_proj_gravity.func = mdp.bad_orientation
@@ -68,7 +66,7 @@ def configuration(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--robot", choices=("dr", "lanky"), required=True)
-    parser.add_argument("--solver", choices=("mjwarp", "alternating", "schur"), required=True)
+    parser.add_argument("--solver", choices=("mjwarp", "alternating", "schur", "padmm"), required=True)
     parser.add_argument("--iterations", type=int, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -92,7 +90,10 @@ def main():
         backend = raw.sim.backend_manager.backend
         if args.solver != "mjwarp":
             native = backend.solver._solver_kamino
-            assert native.solver_fd._use_schur_complement == (args.solver == "schur")
+            if args.solver == "padmm":
+                assert backend.solver._config.dynamics_solver == "padmm"
+            else:
+                assert native.solver_fd._use_schur_complement == (args.solver == "schur")
             mass = native._model.bodies.m_i.numpy().sum()
             np.testing.assert_allclose(mass, 96.205925 if args.robot == "lanky" else 2.4708183, rtol=1e-6)
         viewer = ViewerGL(headless=True, width=960, height=720)
