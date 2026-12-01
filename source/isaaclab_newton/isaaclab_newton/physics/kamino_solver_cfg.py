@@ -117,6 +117,13 @@ class KaminoSCCCfg:
     inequality_sweeps_per_iteration: int = 1
     """Projected Gauss-Seidel sweeps per SCC iteration."""
 
+    use_schur_complement: bool | None = None
+    """Whether to include the bilateral response in each unilateral update.
+
+    ``None`` uses Newton's automatic selection. Explicit ``True`` and ``False`` select Schur
+    elimination and alternating block solves, respectively.
+    """
+
     bilateral_solve_interval: int = 1
     """SCC iterations between repeated direct bilateral solves."""
 

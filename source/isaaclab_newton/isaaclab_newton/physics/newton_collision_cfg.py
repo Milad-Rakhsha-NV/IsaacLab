@@ -295,6 +295,7 @@ class NewtonCollisionPipelineCfg:
 
         cfg_dict = to_dict(self)
         cfg_dict.pop("sdf_all_shapes", None)
+        cfg_dict["soft_contact_gap"] = cfg_dict.pop("soft_contact_margin")
         hydro_cfg = cfg_dict.pop("sdf_hydroelastic_config", None)
         if hydro_cfg is not None:
             cfg_dict["sdf_hydroelastic_config"] = HydroelasticSDF.Config(**hydro_cfg)
