@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 
 import warp as wp
-from newton import Model, eval_fk
+from newton import Contacts, Model, eval_fk
 from newton.solvers import SolverKamino
 
 from isaaclab.physics import PhysicsManager
@@ -58,6 +58,20 @@ class NewtonKaminoManager(NewtonManager):
     _solver: SolverKamino
 
     _builder_attribute_solvers = (SolverKamino,)
+
+    @classmethod
+    def _initialize_contacts(cls) -> None:
+        """Allocate the export buffer for Kamino's internal contact detector."""
+        if cls._needs_collision_pipeline:
+            super()._initialize_contacts()
+            return
+        if cls._solver is not None and cls._contacts is None:
+            NewtonManager._contacts = Contacts(
+                rigid_contact_max=cls.backend.model.rigid_contact_max,
+                soft_contact_max=0,
+                device=PhysicsManager._device,
+                requested_attributes=cls.backend.model.get_requested_contact_attributes(),
+            )
 
     @classmethod
     def _get_kamino_solver_cfg(cls) -> _KaminoSolverCfgBase:

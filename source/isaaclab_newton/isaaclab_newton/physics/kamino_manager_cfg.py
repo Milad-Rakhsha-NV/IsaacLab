@@ -152,6 +152,17 @@ class KaminoDynamicsCfg:
 
 
 @configclass
+class KaminoSCCCfg(KaminoDVICfg):
+    """Upstream split constraint coupling with PGS inequalities."""
+
+    use_schur_complement: bool = False
+    """Eliminate bilateral constraints inside the inequality solve."""
+
+    tangential_warmstart_scale: float = 0.97
+    """Scale cached tangential reactions before each solve."""
+
+
+@configclass
 class KaminoConstraintsCfg:
     """Global constraint stabilization parameters for Kamino."""
 
@@ -166,6 +177,30 @@ class KaminoConstraintsCfg:
 
     delta: float = 1.0e-6
     """Contact penetration margin [m]."""
+
+    joint_recovery_time: float | None = None
+    """Bilateral recovery time [s]; overrides the dimensionless alpha when specified."""
+
+    joint_recovery_speed: float = float("inf")
+    """Maximum bilateral positional recovery speed [m/s or rad/s]."""
+
+    limit_recovery_time: float | None = None
+    """Joint-limit recovery time [s]; overrides beta when specified."""
+
+    limit_recovery_speed: float = float("inf")
+    """Maximum joint-limit positional recovery speed [m/s or rad/s]."""
+
+    contact_recovery_time: float | None = None
+    """Contact recovery time [s]; overrides gamma when specified."""
+
+    contact_recovery_speed: float = float("inf")
+    """Maximum normal penetration recovery speed [m/s]."""
+
+    contact_compliance: bool = False
+    """Use model contact stiffness and damping for implicit compliant contact."""
+
+    limit_compliance: bool = False
+    """Use model joint-limit stiffness and damping for implicit compliant limits."""
 
 
 @configclass
@@ -327,7 +362,7 @@ class _KaminoSolverCfgBase(NewtonSolverCfg):
     This field is applied by :class:`NewtonKaminoManager` and is not forwarded to Newton.
     """
 
-    def _get_dynamics_solver_config(self) -> tuple[Literal["padmm", "dvi"], dict[str, Any]]:
+    def _get_dynamics_solver_config(self) -> tuple[Literal["padmm", "scc"], dict[str, Any]]:
         """Return the selected Newton solver name and its configuration keyword arguments."""
         raise NotImplementedError
 
@@ -341,10 +376,10 @@ class _KaminoSolverCfgBase(NewtonSolverCfg):
             CollisionDetectorConfig,
             ConstrainedDynamicsConfig,
             ConstraintStabilizationConfig,
-            DVISolverConfig,
             ForwardKinematicsSolverConfig,
             MaterialManagerConfig,
             PADMMSolverConfig,
+            SCCSolverConfig,
         )
         from newton.solvers import SolverKamino
 
@@ -361,7 +396,7 @@ class _KaminoSolverCfgBase(NewtonSolverCfg):
         # Initialize all solver configs with default values.
         solver_config_types = {
             "padmm": PADMMSolverConfig,
-            "dvi": DVISolverConfig,
+            "scc": SCCSolverConfig,
         }
         solver_configs = {name: config_type() for name, config_type in solver_config_types.items()}
 
@@ -411,6 +446,19 @@ class KaminoDVISolverCfg(_KaminoSolverCfgBase):
     dynamics_solver_cfg: KaminoDVICfg = field(default_factory=KaminoDVICfg)
     """DVI forward-dynamics solver parameters."""
 
-    def _get_dynamics_solver_config(self) -> tuple[Literal["dvi"], dict[str, Any]]:
-        """Return DVI and its configuration keyword arguments."""
-        return "dvi", _cfg_to_dict(self.dynamics_solver_cfg)
+    def _get_dynamics_solver_config(self) -> tuple[Literal["scc"], dict[str, Any]]:
+        """Map the historical DVI spelling to upstream SCC alternation."""
+        return "scc", {**_cfg_to_dict(self.dynamics_solver_cfg), "use_schur_complement": False}
+
+
+@configclass
+class KaminoSCCSolverCfg(_KaminoSolverCfgBase):
+    """Configuration for upstream Kamino's SCC dynamics backend."""
+
+    sparse_jacobian: bool = True
+    sparse_dynamics: bool = True
+    dynamics_solver_cfg: KaminoSCCCfg = field(default_factory=KaminoSCCCfg)
+
+    def _get_dynamics_solver_config(self) -> tuple[Literal["scc"], dict[str, Any]]:
+        """Return SCC and its native configuration fields."""
+        return "scc", _cfg_to_dict(self.dynamics_solver_cfg)

@@ -27,7 +27,7 @@ import torch
 import warp as wp
 from newton import Model
 from newton._src.utils.selection import FrequencyLayout
-from newton.actuators import Actuator, Clamping, Delay
+from newton.actuators import Actuator, ClampingBase, InputProcessorDelay
 from newton.selection import ArticulationView
 
 from ...utils import index_fill_
@@ -540,9 +540,9 @@ def _actuator_signature(
     clamping_key: list[tuple] = []
     has_delay = False
     for comp_cls, resolved in component_arguments:
-        if issubclass(comp_cls, Delay):
+        if issubclass(comp_cls, InputProcessorDelay):
             has_delay = True
-        elif issubclass(comp_cls, Clamping):
+        elif issubclass(comp_cls, ClampingBase):
             clamping_key.append((comp_cls, shared_key(comp_cls, resolved)))
 
     return (controller_class, has_delay, tuple(clamping_key), shared_key(controller_class, controller_arguments))
@@ -656,21 +656,21 @@ def _create_actuators_from_usd(
 
         # Components (delay + clampings)
         clamping_components = [
-            [(comp_cls, resolved) for comp_cls, resolved in components if issubclass(comp_cls, Clamping)]
+            [(comp_cls, resolved) for comp_cls, resolved in components if issubclass(comp_cls, ClampingBase)]
             for components in resolved_components
         ]
         delay_arguments = [
             resolved
             for components in resolved_components
             for comp_cls, resolved in components
-            if issubclass(comp_cls, Delay)
+            if issubclass(comp_cls, InputProcessorDelay)
         ]
 
         delay = None
         if delay_arguments:
             max_delay = max(int(arguments["delay_steps"]) for arguments in delay_arguments)
             if max_delay > 0:
-                delay = Delay(
+                delay = InputProcessorDelay(
                     **_tile_per_dof_arguments(delay_arguments, num_envs, wp.int32, wp_device),
                     max_delay=max_delay,
                 )
