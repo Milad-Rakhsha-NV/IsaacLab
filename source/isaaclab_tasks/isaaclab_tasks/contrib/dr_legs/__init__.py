@@ -11,6 +11,26 @@ from gymnasium.envs.registration import EnvSpec, registry
 from . import agents
 
 gym.register(
+    id="IsaacContrib-DrLegs-Walk-SCC-DviTask",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.scc_dvi_task_env_cfg:DrLegsSCCDviTaskEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{__name__}.scc_dvi_task_env_cfg:DrLegsSCCDviTaskPPORunnerCfg",
+    },
+)
+
+gym.register(
+    id="IsaacContrib-DrLegs-Walk-SCC",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.scc_walk_env_cfg:DrLegsSCCWalkEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DrLegsWalkPPORunnerCfg",
+    },
+)
+
+gym.register(
     id="IsaacContrib-DrLegs-HoldPose",
     entry_point=f"{__name__}.dr_legs_env:DrLegsRLEnv",
     disable_env_checker=True,

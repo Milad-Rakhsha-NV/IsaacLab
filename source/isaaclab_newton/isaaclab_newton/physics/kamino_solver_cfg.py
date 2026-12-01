@@ -143,6 +143,9 @@ class KaminoSCCCfg:
     ] = "key_and_position_with_net_force_backup"
     """Contact warm-start method when ``warmstart_mode`` is ``containers``."""
 
+    tangential_warmstart_scale: float = 0.97
+    """Scale cached tangential reactions before each solve."""
+
 
 KaminoDVICfg = KaminoSCCCfg
 """Compatibility alias for :class:`KaminoSCCCfg`."""
@@ -177,6 +180,30 @@ class KaminoConstraintsCfg:
 
     delta: float = 1.0e-6
     """Contact penetration margin [m]."""
+
+    joint_recovery_time: float | None = None
+    """Bilateral recovery time [s]; overrides the dimensionless alpha when specified."""
+
+    joint_recovery_speed: float = float("inf")
+    """Maximum bilateral positional recovery speed [m/s or rad/s]."""
+
+    limit_recovery_time: float | None = None
+    """Joint-limit recovery time [s]; overrides beta when specified."""
+
+    limit_recovery_speed: float = float("inf")
+    """Maximum joint-limit positional recovery speed [m/s or rad/s]."""
+
+    contact_recovery_time: float | None = None
+    """Contact recovery time [s]; overrides gamma when specified."""
+
+    contact_recovery_speed: float = float("inf")
+    """Maximum normal penetration recovery speed [m/s]."""
+
+    contact_compliance: bool = False
+    """Use model contact stiffness and damping for implicit compliant contact."""
+
+    limit_compliance: bool = False
+    """Use model joint-limit stiffness and damping for implicit compliant limits."""
 
 
 @configclass

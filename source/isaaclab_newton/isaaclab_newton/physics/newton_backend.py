@@ -883,7 +883,6 @@ class NewtonBackend:
                     rigid_contact_max=model.rigid_contact_max or 0,
                     soft_contact_max=0,
                     device=self.device,
-                    requested_attributes=model.get_requested_contact_attributes(),
                 )
         else:
             args = collision_cfg.to_pipeline_args() if collision_cfg is not None else {"broad_phase": "explicit"}
